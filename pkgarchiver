@@ -1,0 +1,137 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-only
+
+from pyalpm import Handle
+from datetime import datetime, timezone
+import httpx
+import os, sys, pathlib, shutil
+import tomllib
+
+config = dict()
+verbose = False
+
+def download_file(client, url, path, raise_error=False):
+    if verbose:
+        print(f"Downloading {url} to {path}")
+    # Use a stream context to avoid loading everything into RAM
+    with client.stream("GET", url) as response:
+        if raise_error:
+            response.raise_for_status()
+        elif response.is_error:
+            print(f"Error: {response.status_code} - {url}")
+            return False
+        with open(path, "wb") as f:
+            for chunk in response.iter_bytes(): # Or iter_content() for requests
+                if chunk:
+                    f.write(chunk)
+    return True
+
+def do_sync():
+    global verbose
+    if config.get("verbose"):
+        verbose = True
+    local_base_path = pathlib.Path(config["local_base_path"])
+    datenow = datetime.now(timezone.utc)
+    tmp_path = local_base_path / "staging" / datenow.strftime("%Y%m%d-%H%M%S")
+    public_path = local_base_path / "public" / "repos" / datenow.strftime("%Y") / datenow.strftime("%m") / datenow.strftime("%d")
+    if public_path.exists():
+        sys.exit(f"public_path {public_path} exists!")
+    allpkg_path = local_base_path / "public" / "packages" / "all"
+    allpkg_path.mkdir(parents=True, exist_ok=True)
+    pname_base_path = local_base_path / "public" / "packages"
+    
+    tmp_path.mkdir(parents=True)
+    headers={"user-agent": config["user_agent"]}
+    with httpx.Client(follow_redirects=True, headers=headers) as client:
+        remote_base_url = config["remote_base_url"]
+        repo_name = config["repo_name"]
+        url = f"{remote_base_url}/lastupdate"
+        download_file(client, url, tmp_path / "lastupdate")
+        for archi in config["archi"]:
+            print(archi)
+            archi_path = tmp_path / archi
+            archi_path.mkdir()
+            # pyalpm needs to load the db file from "/sync" dir
+            # this is also used for the pkg files download
+            sync_path = archi_path / "sync"
+            sync_path.mkdir()
+            db_url = f"{remote_base_url}/{archi}/{repo_name}.db"
+            db_path = archi_path / "sync" / f"{repo_name}.db"
+            download_file(client, db_url, db_path, raise_error=True)
+            files_url = f"{remote_base_url}/{archi}/{repo_name}.files"
+            files_path = archi_path / "sync" / f"{repo_name}.files"
+            download_file(client, files_url, files_path, raise_error=True)
+            print(str(archi_path))
+            handle = Handle("/", str(archi_path))
+            repodb = handle.register_syncdb(repo_name, 0)
+            pkg_list = repodb.pkgcache
+            if len(pkg_list)==0:
+                print(f'local db {db_path} failed to load')
+                #return False
+            print(f"Processing {len(pkg_list)} packages")
+            found_cnt = 0
+            download_cnt = 0
+            for p in repodb.pkgcache:
+                prefix = config.get("debug_prefix_filter")
+                if (not prefix) or (p.name.startswith(prefix)):
+                    if verbose:
+                        print(p.size, p.filename)
+                    ap_p = allpkg_path / p.filename
+                    ap_p_s = allpkg_path / (p.filename + ".sig")
+                    pkg_path = sync_path / p.filename
+                    pkg_path_s = sync_path / (p.filename + ".sig")
+                    try:
+                        if ap_p.exists() and (ap_p.stat().st_size == p.size):
+                            if verbose:
+                                print(f"found {str(ap_p)}")
+                            os.link(ap_p, pkg_path)
+                            os.link(ap_p_s, pkg_path_s)
+                            found_cnt += 1
+                        else:
+                            pkg_url = f"{remote_base_url}/{archi}/{p.filename}"
+                            pkg_url_s = f"{remote_base_url}/{archi}/{p.filename + ".sig"}"
+                            download_file(client, pkg_url_s, ap_p_s)
+                            download_cnt += 1
+                            pname_path = pname_base_path / p.name[0] / p.name
+                            pname_path.mkdir(parents=True, exist_ok=True)
+                            os.link(ap_p_s, pname_path / (p.filename + ".sig"))
+                            os.link(ap_p_s, pkg_path_s)
+                            download_file(client, pkg_url, ap_p)
+                            os.link(ap_p, pname_path / p.filename)
+                            os.link(ap_p, pkg_path)
+                    except OSError as e:
+                        print(p.filename + ": " + repr(e))
+            print(f"{found_cnt + download_cnt} total, found {found_cnt}, download {download_cnt}")
+        public_path.mkdir(parents=True)
+        for archi in config["archi"]:
+            print(archi)
+            archi_sync_path = tmp_path / archi / "sync"
+            public_archi_path = public_path / archi
+            os.rename(archi_sync_path, public_archi_path)
+        try:
+            os.rename(tmp_path / "lastupdate", public_path / "lastupdate")
+        except OSError as e:
+            print("lastupdate: " + repr(e))
+    if not config.get("debug_keep_staging"):
+        shutil.rmtree(tmp_path)
+
+def main():
+    
+    if len(sys.argv) != 3:
+        sys.exit("usage: ./pkgarchiver sync|recycle <conf_path>")
+    conf_path = sys.argv[2]
+    action = sys.argv[1]
+    global config
+    if action == "sync":
+        with open(conf_path, "rb") as f:
+            config = tomllib.load(f)
+        do_sync()
+    elif action == "recycle":
+        with open(conf_path, "rb") as f:
+            config = tomllib.load(f)
+        print("TODO: recycle")
+    else:
+        sys.exit(f"unknown action: {action}")
+
+if __name__ == '__main__':
+    main()

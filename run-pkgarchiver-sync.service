@@ -1,0 +1,11 @@
+[Unit]
+Description=Run pkgarchiver sync
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=oldherl
+WorkingDirectory=/home/oldherl/pkgarchiver
+ExecStart=/usr/bin/python pkgarchiver sync archcn.toml
+

@@ -1,0 +1,7 @@
+#debug_prefix_filter = "am"
+#debug_keep_staging = true
+remote_base_url = "https://repo.archlinuxcn.org/"
+repo_name = "archlinuxcn"
+archi = ["aarch64", "any", "x86_64"]
+local_base_path = "/bigdata/pkgarc"
+user_agent = "pkgarchiver/indev (@oldherl)"
