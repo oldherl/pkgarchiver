@@ -3,6 +3,8 @@
 Archive packages from a third-party Arch repo and organize into a structure similar to [Arch Linux Archive](https://wiki.archlinux.org/title/Arch_Linux_Archive).
 Designed to archive [archlinuxcn repo](https://github.com/archlinuxcn/repo), but should be able to adapt to other similar repos.
 
+[中文 ArchWiki 页面：Arch Linux 中文社区仓库历史存档](https://wiki.archlinuxcn.org/wiki/Arch_Linux_中文社区仓库历史存档)
+
 ## I want to use the archive for [archlinuxcn] repo now!
 You don't need my script. 
 Just visit or put this in your pacman.conf with a date
