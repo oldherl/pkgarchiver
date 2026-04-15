@@ -7,10 +7,12 @@ Designed to archive [archlinuxcn repo](https://github.com/archlinuxcn/repo), but
 
 ## I want to use the archive for [archlinuxcn] repo now!
 You don't need my script. 
-Just visit or put this in your pacman.conf with a date
+Just visit or put this in your pacman.conf with a date.
+If you are located in North America, Europe, or elsewhere with a good Internet connection, you should use the direct route.
+Otherwise, please test and choose one of the URLs for better connection.
 ```
 [archlinuxcn]
-# direct, server in Canada
+# direct route, server in Canada
 Server = https://archcn-archive.oldherl.one/repos/yyyy/mm/dd/$arch
 # behind Cloudflare CDN
 Server = https://archcn-archive-cf.oldherl.one/repos/yyyy/mm/dd/$arch
