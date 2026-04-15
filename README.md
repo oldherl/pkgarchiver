@@ -14,6 +14,10 @@ Just visit or put this in your pacman.conf with a date
 Server = https://archcn-archive.oldherl.one/repos/yyyy/mm/dd/$arch
 # behind Cloudflare CDN
 Server = https://archcn-archive-cf.oldherl.one/repos/yyyy/mm/dd/$arch
+# via HE tunnel, IPv6 only
+Server = https://archcn-archive-he.oldherl.one/repos/yyyy/mm/dd/$arch
+# via Route64 tunnel, IPv6 only
+Server = https://archcn-archive-r6.oldherl.one/repos/yyyy/mm/dd/$arch
 ```
 Packages are saved once per day since 2026-04-09. Sorry, I can't travel back in time to save your packages!
 
