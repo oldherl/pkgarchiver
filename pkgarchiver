@@ -142,6 +142,7 @@ def do_recycle():
     recent_days = config.get("retention_recent_days", 200)
     bucket_starts = config.get("retention_bucket_days", [1, 11, 21])
     dryrun = config.get("recycle_dryrun", True)
+    print(f"Dryrun: {dryrun}")
     if isinstance(recent_days, bool) or not isinstance(recent_days, int) or recent_days < 0:
         sys.exit("retention_recent_days must be a non-negative integer")
     if (not isinstance(bucket_starts, list) or not bucket_starts
@@ -231,6 +232,7 @@ def do_gc():
     removal_path.mkdir(parents=True, exist_ok=True)
     bytes_sum = 0
     files_cnt = 0
+    print(f"Dryrun: {dryrun}")
     for pkg_path in allpkg_path.iterdir():
         link_count = pkg_path.stat().st_nlink
         if link_count <= 2:

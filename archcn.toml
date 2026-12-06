@@ -1,5 +1,6 @@
 #debug_prefix_filter = "am"
 #debug_keep_staging = true
+verbose = true
 remote_base_url = "https://repo.archlinuxcn.org/"
 repo_name = "archlinuxcn"
 archi = ["any", "x86_64", "aarch64"]
@@ -13,4 +14,4 @@ retention_bucket_days = [1, 11, 21]
 # Dryrun: do not remove the links
 recycle_dryrun = true
 # Dryrun: do not remove the orphaned files
-gc_dryrun = false
+gc_dryrun = true
