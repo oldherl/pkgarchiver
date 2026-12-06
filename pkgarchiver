@@ -229,11 +229,15 @@ def do_gc():
     pname_base_path = local_base_path / "public" / "packages"
     removal_path = local_base_path / "removal"
     removal_path.mkdir(parents=True, exist_ok=True)
+    bytes_sum = 0
+    files_cnt = 0
     for pkg_path in allpkg_path.iterdir():
         link_count = pkg_path.stat().st_nlink
         if link_count <= 2:
             if verbose:
                 print(f"Move {pkg_path} with link count {link_count} to removal/")
+            bytes_sum += pkg_path.stat().st_size
+            files_cnt += 1
             if dryrun:
                 print(f"Dryrun. Not moving to {removal_path / pkg_path.name}")
             else:
@@ -251,6 +255,7 @@ def do_gc():
                         print(f"Dryrun. Not moving to {removal_path / pkg_path.name}")
                     else:
                         os.unlink(pkg_path)
+    print(f"Total {files_cnt} files, {bytes_sum} bytes.")
 
 def main():
     
