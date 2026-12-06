@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 from pyalpm import Handle
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import httpx
 import os, sys, pathlib, shutil
 import tomllib
@@ -115,6 +115,108 @@ def do_sync():
     if not config.get("debug_keep_staging"):
         shutil.rmtree(tmp_path)
 
+def is_package_artifact(path):
+    """Return whether a repository snapshot file is a package or package signature."""
+    name = path.name
+    if name.endswith(".sig"):
+        name = name[:-4]
+    return ".pkg.tar." in name
+
+def is_empty_day(day_path):
+    """Return whether a day path contains files other than .db and .files"""
+    for arch_path in day_path.iterdir():
+        if not arch_path.is_dir():
+            continue
+        for artifact in arch_path.iterdir():
+            if artifact.is_file() and is_package_artifact(artifact):
+                return False
+    return True
+
+def do_recycle():
+    """Prune package artifacts while retaining repository metadata and sparse history."""
+    global verbose
+    if config.get("verbose"):
+        verbose = True
+    local_base_path = pathlib.Path(config["local_base_path"])
+    repos_path = local_base_path / "public" / "repos"
+    recent_days = config.get("retention_recent_days", 200)
+    bucket_starts = config.get("retention_bucket_days", [1, 11, 21])
+    dryrun = config.get("recycle_dryrun", True)
+    if isinstance(recent_days, bool) or not isinstance(recent_days, int) or recent_days < 0:
+        sys.exit("retention_recent_days must be a non-negative integer")
+    if (not isinstance(bucket_starts, list) or not bucket_starts
+            or any(isinstance(day, bool) or not isinstance(day, int) or day < 1 or day > 31
+                   for day in bucket_starts)
+            or bucket_starts != sorted(set(bucket_starts))
+            or bucket_starts[0] != 1):
+        sys.exit("retention_bucket_days must be a sorted, unique list of days from 1 to 31, starting with 1")
+
+    if not repos_path.exists():
+        print(f"No archive directory found at {repos_path}")
+        return
+
+    today = datetime.now(timezone.utc).date()
+    cutoff = today - timedelta(days=recent_days)
+    dated_archives = {}
+    for year_path in repos_path.iterdir():
+        if not year_path.is_dir():
+            continue
+        for month_path in year_path.iterdir():
+            if not month_path.is_dir():
+                continue
+            for day_path in month_path.iterdir():
+                if not day_path.is_dir():
+                    continue
+                if is_empty_day(day_path):
+                    continue
+                if verbose:
+                    print(f"{day_path=} found.")
+                try:
+                    archive_date = date(int(year_path.name), int(month_path.name), int(day_path.name))
+                except ValueError:
+                    print(f"Skipping invalid archive date: {day_path}")
+                    continue
+                dated_archives[archive_date] = day_path
+
+    # Keep every snapshot in the recent window. For older snapshots, keep the
+    # earliest available archive in each configured day range in each month.
+    print(dated_archives)
+    old_archives = sorted((d, p) for d, p in dated_archives.items() if d < cutoff)
+    keep_dates = set()
+    seen_buckets = set()
+    for archive_date, _ in old_archives:
+        bucket_start = max(day for day in bucket_starts if day <= archive_date.day)
+        bucket = (archive_date.year, archive_date.month, bucket_start)
+        if bucket not in seen_buckets:
+            seen_buckets.add(bucket)
+            keep_dates.add(archive_date)
+
+    removed_snapshots = 0
+    removed_files = 0
+    for archive_date, snapshot_path in old_archives:
+        if archive_date in keep_dates:
+            if verbose:
+                 print(f"Keep {snapshot_path} for date {archive_date.isoformat()}.")
+            continue
+        removed_snapshots += 1
+        if verbose:
+            print(f"Plan to remove {snapshot_path} for date {archive_date.isoformat()}.")
+        for arch_path in snapshot_path.iterdir():
+            if not arch_path.is_dir():
+                continue
+            for artifact in arch_path.iterdir():
+                if artifact.is_file() and is_package_artifact(artifact):
+                    try:
+                        if not dryrun:
+                            artifact.unlink()
+                        removed_files += 1
+                    except OSError as e:
+                        print(f"Could not remove {artifact}: {e}")
+        print(f"Removed package artifacts from {snapshot_path}; kept .db and .files metadata")
+    if dryrun:
+        print("Dryrun: ",end="")
+    print(f"Recycled {removed_snapshots} snapshots; removed {removed_files} package file links")
+
 def main():
     
     if len(sys.argv) != 3:
@@ -129,7 +231,7 @@ def main():
     elif action == "recycle":
         with open(conf_path, "rb") as f:
             config = tomllib.load(f)
-        print("TODO: recycle")
+        do_recycle()
     else:
         sys.exit(f"unknown action: {action}")
 

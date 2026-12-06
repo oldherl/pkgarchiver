@@ -1,8 +1,15 @@
 debug_prefix_filter = "sv"
 debug_keep_staging = true
-#verbose = false
+verbose = true
 remote_base_url = "https://repo.archlinuxcn.org/"
 repo_name = "archlinuxcn"
 archi = ["any", "x86_64", "aarch64"]
 local_base_path = "/tmp/pkgarc"
 user_agent = "pkgarchiver/indev (@oldherl)"
+
+# Preserve all package files for this many most-recent days.
+retention_recent_days = 200
+# Keep the earliest archive in each monthly day range (must start with day 1).
+retention_bucket_days = [1, 11, 21]
+# Dryrun: do not remove the links
+recycle_dryrun = false
