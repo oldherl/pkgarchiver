@@ -217,10 +217,45 @@ def do_recycle():
         print("Dryrun: ",end="")
     print(f"Recycled {removed_snapshots} snapshots; removed {removed_files} package file links")
 
+def do_gc():
+    """Garbage collection: remove files that has link count <= 2"""
+    global verbose
+    if config.get("verbose"):
+        verbose = True
+    local_base_path = pathlib.Path(config["local_base_path"])
+    dryrun = config.get("gc_dryrun", True)
+    allpkg_path = local_base_path / "public" / "packages" / "all"
+    allpkg_path.mkdir(parents=True, exist_ok=True)
+    pname_base_path = local_base_path / "public" / "packages"
+    removal_path = local_base_path / "removal"
+    removal_path.mkdir(parents=True, exist_ok=True)
+    for pkg_path in allpkg_path.iterdir():
+        link_count = pkg_path.stat().st_nlink
+        if link_count <= 2:
+            if verbose:
+                print(f"Move {pkg_path} with link count {link_count} to removal/")
+            if dryrun:
+                print(f"Dryrun. Not moving to {removal_path / pkg_path.name}")
+            else:
+                os.rename(pkg_path, removal_path / pkg_path.name)
+    for pname_one_path in pname_base_path.iterdir():
+        if pname_one_path.name == "all":\
+            continue
+        for pname_path in pname_one_path.iterdir():
+            for pkg_path in pname_path.iterdir():
+                link_count = pkg_path.stat().st_nlink
+                if link_count <= 2:
+                    if verbose:
+                        print(f"Move {pkg_path} with link count {link_count} to removal/")
+                    if dryrun:
+                        print(f"Dryrun. Not moving to {removal_path / pkg_path.name}")
+                    else:
+                        os.unlink(pkg_path)
+
 def main():
     
     if len(sys.argv) != 3:
-        sys.exit("usage: ./pkgarchiver sync|recycle <conf_path>")
+        sys.exit("usage: ./pkgarchiver sync|recycle|gc <conf_path>")
     conf_path = sys.argv[2]
     action = sys.argv[1]
     global config
@@ -232,6 +267,10 @@ def main():
         with open(conf_path, "rb") as f:
             config = tomllib.load(f)
         do_recycle()
+    elif action == "gc":
+        with open(conf_path, "rb") as f:
+            config = tomllib.load(f)
+        do_gc()
     else:
         sys.exit(f"unknown action: {action}")
 

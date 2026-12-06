@@ -13,3 +13,5 @@ retention_recent_days = 200
 retention_bucket_days = [1, 11, 21]
 # Dryrun: do not remove the links
 recycle_dryrun = false
+# Dryrun: do not remove the orphaned files
+gc_dryrun = false
