@@ -193,7 +193,7 @@ def do_recycle():
             keep_dates.add(archive_date)
 
     removed_snapshots = 0
-    removed_files = 0
+    filename_to_nlink_size = dict()
     for archive_date, snapshot_path in old_archives:
         if archive_date in keep_dates:
             if verbose:
@@ -207,16 +207,32 @@ def do_recycle():
                 continue
             for artifact in arch_path.iterdir():
                 if artifact.is_file() and is_package_artifact(artifact):
+                    n = artifact.name
+                    if n in filename_to_nlink_size:
+                        x = filename_to_nlink_size[n]
+                        x[0] -= 1
+                        filename_to_nlink_size[n] = x
+                    else:
+                        x = [artifact.stat().st_nlink - 1, artifact.stat().st_size]
+                        filename_to_nlink_size[n] = x
                     try:
                         if not dryrun:
                             artifact.unlink()
-                        removed_files += 1
                     except OSError as e:
                         print(f"Could not remove {artifact}: {e}")
         print(f"Removed package artifacts from {snapshot_path}; kept .db and .files metadata")
+    bytes_sum = 0
+    files_cnt = 0
+    for n in filename_to_nlink_size:
+        x = filename_to_nlink_size[n]
+        if x[0] <= 2:
+            files_cnt += 1
+            bytes_sum += x[1]
+            if verbose:
+                print(f"Removed file {n}")
     if dryrun:
         print("Dryrun: ",end="")
-    print(f"Recycled {removed_snapshots} snapshots; removed {removed_files} package file links")
+    print(f"Recycled {removed_snapshots} snapshots; Total {files_cnt} files, {bytes_sum} bytes.")
 
 def do_gc():
     """Garbage collection: remove files that has link count <= 2"""
