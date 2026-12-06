@@ -6,3 +6,8 @@ repo_name = "archlinuxcn"
 archi = ["any", "x86_64", "aarch64"]
 local_base_path = "/tmp/pkgarc"
 user_agent = "pkgarchiver/indev (@oldherl)"
+
+# Preserve all package files for this many most-recent days.
+retention_recent_days = 120
+# Keep the earliest archive in each monthly day range (must start with day 1).
+retention_bucket_days = [1, 11, 21]
