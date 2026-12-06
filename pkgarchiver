@@ -127,15 +127,8 @@ def do_recycle():
     local_base_path = pathlib.Path(config["local_base_path"])
     repos_path = local_base_path / "public" / "repos"
     recent_days = config.get("retention_recent_days", 120)
-    bucket_starts = config.get("retention_bucket_days", [1, 11, 21])
     if isinstance(recent_days, bool) or not isinstance(recent_days, int) or recent_days < 0:
         sys.exit("retention_recent_days must be a non-negative integer")
-    if (not isinstance(bucket_starts, list) or not bucket_starts
-            or any(isinstance(day, bool) or not isinstance(day, int) or day < 1 or day > 31
-                   for day in bucket_starts)
-            or bucket_starts != sorted(set(bucket_starts))
-            or bucket_starts[0] != 1):
-        sys.exit("retention_bucket_days must be a sorted, unique list of days from 1 to 31, starting with 1")
 
     if not repos_path.exists():
         print(f"No archive directory found at {repos_path}")
@@ -160,14 +153,13 @@ def do_recycle():
                     continue
                 dated_archives[archive_date] = day_path
 
-    # Keep every snapshot in the recent window. For older snapshots, keep the
-    # earliest available archive in each configured day range in each month.
+    # Among archives older than the recent window, keep the earliest available
+    # date in each month and day range: 1-10, 11-20, and 21-31.
     old_archives = sorted((d, p) for d, p in dated_archives.items() if d < cutoff)
     keep_dates = set()
     seen_buckets = set()
     for archive_date, _ in old_archives:
-        bucket_start = max(day for day in bucket_starts if day <= archive_date.day)
-        bucket = (archive_date.year, archive_date.month, bucket_start)
+        bucket = (archive_date.year, archive_date.month, (archive_date.day - 1) // 10)
         if bucket not in seen_buckets:
             seen_buckets.add(bucket)
             keep_dates.add(archive_date)
